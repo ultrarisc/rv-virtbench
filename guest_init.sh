@@ -1,5 +1,7 @@
 #!/bin/bash
 
+# 新建result目录，用于存放guest的输出
+mkdir result
 # 定义所有虚拟机名称数组
 guests=(
     oneguest
