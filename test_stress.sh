@@ -2,7 +2,7 @@
 
 # 检查必要命令和文件是否存在
 required_cmds=("nohup" "sed" "bc" "./lkvm-static")
-required_files=("./sandbox.sh" "./Image" "./coremark-rv64gb-O3-static-unroll.exe")
+required_files=("./sandbox.sh" "./Image" "./coremark.exe")
 
 for cmd in "${required_cmds[@]}"; do
     type "$cmd" >/dev/null 2>&1 || { echo "$cmd is not found"; exit 1; }
