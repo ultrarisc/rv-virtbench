@@ -16,9 +16,15 @@
     kvmtool需linux5.18及以上版本，qemu+kvm需linux6.2及以上版本
 
 # 三、运行脚本
-## 1、创建guest运行所需的rootfs
+## 1、准备工作
+加载kvm驱动，安装qemu-system-riscv64，libmpich，libopenblas，以ubuntu为例，执行：<br>
+
+    sudo modprobe kvm
+    sudo apt install qemu-system libmpich-dev libopenblas-dev
+
+## 2、创建guest运行所需的rootfs
     ./guest_init.sh
-## 2、运行测试脚本
+## 3、运行测试脚本
 测试vcpu性能开销<br>
     
     ./overhead.sh
