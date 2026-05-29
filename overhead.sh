@@ -1,85 +1,75 @@
 #!/bin/sh
+#
+# overhead.sh -- measure KVM overhead using CoreMark.
 
-type nohup
-if [ $? -ne 0 ];then
-    echo nohup is not find
-    exit 0
-fi
+set -euo pipefail
 
-type sed
-if [ $? -ne 0 ];then
-    echo sed is not find
-    exit 1
-fi
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$SCRIPT_DIR"
 
-type bc
-if [ $? -ne 0 ];then
-    echo bc is not find
-    exit 1
-fi
+. "$SCRIPT_DIR/common.sh"
+. "$SCRIPT_DIR/config.sh"
 
-type ./lkvm-static
-if [ $? -ne 0 ];then
-    echo ./lkvm-static is not find
-    exit 1
-fi
+readonly HOST_RUNS=3
 
+main() {
+    ensure_result_dir
+    log_info "Result directory: $RESULT_DIR"
+    require_cmds nohup sed bc
+    require_files_exec "$LKVM" ./coremark.exe
+    require_files ./Image ./sandbox.sh
 
-if [ ! -e "./sandbox.sh" ];then
-    echo ./sandbox.sh is not find
-    exit 1
-fi
-if [ ! -e "./Image" ];then
-    echo ./Image is not find
-    exit 1
-fi
-if [ ! -e "./coremark.exe" ];then
-    echo ./coremark.exe is not find
-    exit 1
-fi
+    print_separator
+    log_info 'Overhead test (CoreMark, guest vs host)'
 
-standard=0.90
+    run_guest
+    local guest_avg="$(extract_scores "$RESULT_DIR/oneguest.txt")"
 
-echo --------------------------------------------------------------------------------
-echo Start the test. The test program is coremark
+    run_host
+    local host_avg="$(extract_scores "$RESULT_DIR/host_coremark.txt")"
 
+    if [ -z "$guest_avg" ] || [ -z "$host_avg" ]; then
+        die 'failed to extract CoreMark scores'
+    fi
 
-echo Running coremark on guest...
-nohup ./lkvm-static run -k ./Image -p "workdir=$(pwd)" -d oneguest --sandbox sandbox.sh --name oneguest > result/oneguest.txt 2>&1 &
+    local ratio
+    ratio="$(awk -v g="$guest_avg" -v h="$host_avg"         'BEGIN {printf "%.6f", g / h}')"
 
-wait
+    local pct_val
+    pct_val="$(awk -v r="$ratio" 'BEGIN {printf "%.2f", r * 100}')"
 
-echo Running coremark on host...
-./coremark.exe > result/host_coremark.txt
-host1=$(sed '/CoreMark ... : /!d;s/.* : //;s/ \/.*//1g' result/host_coremark.txt)
-./coremark.exe > result/host_coremark.txt
-host2=$(sed '/CoreMark ... : /!d;s/.* : //;s/ \/.*//1g' result/host_coremark.txt)
-./coremark.exe > result/host_coremark.txt
-host3=$(sed '/CoreMark ... : /!d;s/.* : //;s/ \/.*//1g' result/host_coremark.txt)
+    log_info "Guest avg : $guest_avg"
+    log_info "Host  avg : $host_avg"
+    log_info "Ratio     : ${pct_val}%"
 
-oneguest=$(sed '/CoreMark ... : /!d;s/.* : //;s/ \/.*//1g' result/oneguest.txt)
+    if awk -v r="$ratio" -v t="$OVERHEAD_THRESHOLD"         'BEGIN {exit (r >= t && r <= 1.0) ? 0 : 1}'; then
+        log_pass "Overhead within threshold (${OVERHEAD_THRESHOLD} - 1.00)"
+    else
+        log_fail "Overhead outside threshold (${pct_val}%)"
+        exit 1
+    fi
+}
 
+run_guest() {
+    log_info 'Running CoreMark on single guest...'
+    lkvm_run_bg oneguest oneguest sandbox.sh "$RESULT_DIR/oneguest.txt"         -p "workdir=$SCRIPT_DIR"
+    lkvm_await
+    check_result_file "$RESULT_DIR/oneguest.txt"
+}
 
-oneguest1=$(echo $oneguest | cut -d " " -f 1)
-oneguest2=$(echo $oneguest | cut -d " " -f 2)
-oneguest3=$(echo $oneguest | cut -d " " -f 3)
+run_host() {
+    log_info 'Running CoreMark on host...'
+    > "$RESULT_DIR/host_coremark.txt"
+    local i=1
+    while [ "$i" -le "$HOST_RUNS" ]; do
+        ./coremark.exe >> "$RESULT_DIR/host_coremark.txt"
+        i=$((i + 1))
+    done
+}
 
+extract_scores() {
+    local file="$1"
+    sed -n 's/.*CoreMark .*: \([0-9.]*\) \/.*$/\1/p' "$file" | avg
+}
 
-if [ -z "$host1" ] || [ -z "$host2" ] || [ -z "$host3" ] || [ -z "$oneguest1" ] || [ -z "$oneguest2" ] || [ -z "$oneguest3" ]; then
-  echo Coremark runs incorrectly and does not get a valid score!
-  exit 2
-fi
-
-
-oneguest=$(echo "scale=6;($oneguest1 + $oneguest2 + $oneguest3)/3"|bc)
-host=$(echo "scale=6;($host1 + $host2 + $host3)/3"|bc)
-
-
-result=$(printf "%.6f" $(echo "scale=6;$oneguest/$host"|bc))
-
-if [ $(echo "scale=6;(1 > $result) && ($result > $standard)"|bc) -eq 1 ];then
-        printf 'The output is as expected : Threshold is\033[4;36m 90%% - 100%% \033[0m\n'
-else
-	printf '\033[31m Warning \033[0m  The result is outside the threshold range : Threshold is\033[4;36m 90%% - 100%% \033[0m\n'
-fi
-echo result is $(echo "scale=6;$result*100"|bc)%
+main "$@"

@@ -1,60 +1,60 @@
 #!/bin/sh
+#
+# pause_resume.sh -- test KVMTool guest pause / resume.
 
-type nohup
-if [ $? -ne 0 ];then
-    echo nohup is not find
-    exit 0
-fi
+set -euo pipefail
 
-type sed
-if [ $? -ne 0 ];then
-    echo sed is not find
-    exit 1
-fi
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$SCRIPT_DIR"
 
-type ./lkvm-static
-if [ $? -ne 0 ];then
-    echo ./lkvm-static is not find
-    exit 1
-fi
+. "$SCRIPT_DIR/common.sh"
+. "$SCRIPT_DIR/config.sh"
 
-if [ ! -e "./pi_sandbox.sh" ];then
-    echo ./pi_sandbox.sh is not find
-    exit 1
-fi
-if [ ! -e "./Image" ];then
-    echo ./Image is not find
-    exit 1
-fi
-echo ---------------------------------------------------------
-echo Start the guest pause_resume
-nohup ./lkvm-static run -k ./Image -d pause_resume --sandbox pi_sandbox.sh --name pause_resume > result/pause_resume.txt 2>&1 &
+main() {
+    ensure_result_dir
+    log_info "Result directory: $RESULT_DIR"
+    require_cmds nohup sed
+    require_files_exec "$LKVM"
+    require_files ./Image ./pi_sandbox.sh
 
-sleep 5
+    print_separator
+    log_info 'Pause / Resume test'
 
-echo Pause guest
-./lkvm-static pause -n pause_resume
-sleep 5
-echo Resume guest
-./lkvm-static resume -n pause_resume
+    log_info 'Starting guest pause_resume...'
+    lkvm_run_bg pause_resume pause_resume pi_sandbox.sh         "$RESULT_DIR/pause_resume.txt"
 
-wait
+    sleep 5
 
-result=$(sed '/flagpi/!d;s/flagpi//;s/ test.*//1g' result/pause_resume.txt)
+    log_info 'Pausing guest...'
+    "$LKVM" pause -n pause_resume
+    sleep 5
 
-result1=$(echo $result | cut -d " " -f 1)
-result2=$(echo $result | cut -d " " -f 2)
+    log_info 'Resuming guest...'
+    "$LKVM" resume -n pause_resume
+    lkvm_await
 
-if [ -z "$result1" ] || [ -z "$result2" ]; then
-  echo The running result of the test program is wrong, and no valid score is obtained!
-fi
+    check_result_file "$RESULT_DIR/pause_resume.txt"
 
+    local checksums
+    checksums="$(sed -n '/flagpi/ s/flagpi//p' "$RESULT_DIR/pause_resume.txt"         | awk '{print $1}')"
 
-echo "$result1"
-echo "$result2"
+    local sum1 sum2
+    sum1="$(echo "$checksums" | sed -n '1p')"
+    sum2="$(echo "$checksums" | sed -n '2p')"
 
-if [ "$result1" != "$result2" ];then
-        printf 'Guest pause-resume \033[31m error \033[0m\n'
-else
-	echo Guest pause-resume is normal
-fi
+    if [ -z "$sum1" ] || [ -z "$sum2" ]; then
+        die 'failed to extract PI checksums from guest output'
+    fi
+
+    log_info "Checksum 1: $sum1"
+    log_info "Checksum 2: $sum2"
+
+    if [ "$sum1" = "$sum2" ]; then
+        log_pass 'Pause/resume test passed (checksums match)'
+    else
+        log_fail 'Pause/resume test failed (checksums differ)'
+        exit 1
+    fi
+}
+
+main "$@"

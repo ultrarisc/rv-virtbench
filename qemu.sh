@@ -1,14 +1,34 @@
 #!/bin/sh
+#
+# qemu.sh -- QEMU+KVM boot validation test.
 
-echo "Running qemu+kvm"
-qemu-system-riscv64  --accel kvm -cpu host -M virt -nographic -m 4G -smp 4 -kernel ./Image  -drive file=./rootfs.img,format=raw,if=virtio  -append "console=ttyS0 rw root=/dev/vda" > result/qemu.txt 2>&1
+set -euo pipefail
 
-LOGFILE="result/qemu.txt"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$SCRIPT_DIR"
 
-if grep -q 'Correct operation validated' "$LOGFILE"; then
-    echo "Test Passed: found 'Correct operation validated' in $LOGFILE"
-    exit 0
-else
-    echo "Test Failed: 'Correct operation validated' not found in $LOGFILE"
-    exit 1
-fi
+. "$SCRIPT_DIR/common.sh"
+. "$SCRIPT_DIR/config.sh"
+
+readonly SUCCESS_MARKER='Correct operation validated'
+
+main() {
+    ensure_result_dir
+    log_info "Result directory: $RESULT_DIR"
+    require_cmds qemu-system-riscv64
+
+    print_separator
+    log_info 'QEMU+KVM boot test'
+
+    log_info 'Booting guest via QEMU...'
+    qemu-system-riscv64         --accel kvm         -cpu host         -M virt         -nographic         -m "$QEMU_MEMORY"         -smp "$QEMU_SMP"         -kernel ./Image         -drive "file=${QEMU_IMAGE},format=raw,if=virtio"         -append 'console=ttyS0 rw root=/dev/vda'         > "$RESULT_DIR/qemu.txt" 2>&1
+
+    if grep -qF "$SUCCESS_MARKER" "$RESULT_DIR/qemu.txt"; then
+        log_pass 'QEMU+KVM boot test passed'
+    else
+        log_fail 'QEMU+KVM boot test failed'
+        exit 1
+    fi
+}
+
+main "$@"

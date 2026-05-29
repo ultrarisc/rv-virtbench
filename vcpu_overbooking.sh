@@ -1,74 +1,70 @@
 #!/bin/sh
+#
+# vcpu_overbooking.sh -- VCPU overbooking test.
 
-for cmd in nohup sed bc ./lkvm-static; do
-    type "$cmd" >/dev/null 2>&1 || { echo "$cmd is not found"; exit 1; }
-done
+set -euo pipefail
 
-for file in ./sandbox.sh ./Image ./coremark.exe; do
-    [ -e "$file" ] || { echo "$file is not found"; exit 1; }
-done
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$SCRIPT_DIR"
 
-echo "--------------------------------------------------------------------------------"
-echo "Start the test. The test program is coremark.exe"
+. "$SCRIPT_DIR/common.sh"
+. "$SCRIPT_DIR/config.sh"
 
-echo "Running one guest test..."
-nohup ./lkvm-static run --name oneguest -d oneguest \
-    -k ./Image -p "workdir=$(pwd)"  --sandbox sandbox.sh  > result/oneguest.txt 2>&1 &
-wait
+main() {
+    ensure_result_dir
+    log_info "Result directory: $RESULT_DIR"
+    require_cmds nohup sed
+    require_files_exec "$LKVM" ./coremark.exe
+    require_files ./Image ./sandbox.sh
 
-echo "Running multiple guest tests..."
-i=1
-while [ "$i" -le 16 ]; do
-    echo "Running guest$i..."
-    nohup ./lkvm-static run --name test$i -d test$i -p "workdir=$(pwd)" \
-        -k ./Image --sandbox sandbox.sh > "result/guest$i.txt" 2>&1 &
-    i=$((i + 1))
-done
-wait
+    print_separator
+    log_info "VCPU overbooking test (CoreMark, up to ${MAX_GUESTS} guests)"
 
-for file in result/oneguest.txt result/guest1.txt result/guest2.txt result/guest3.txt result/guest4.txt result/guest5.txt result/guest6.txt result/guest7.txt result/guest8.txt result/guest9.txt result/guest10.txt result/guest11.txt result/guest12.txt result/guest13.txt result/guest14.txt result/guest15.txt result/guest16.txt; do
-    if [ ! -s "$file" ]; then
-        echo "Error: $file is missing or empty."
-        exit 1
-    fi
-done
+    run_baseline
+    run_parallel
 
-extract_coremark() {
-    file=$1
-    sed -n 's/.*CoreMark .*: \([0-9.]*\) \/.*$/\1/p' "$file" | xargs
+    local baseline="$(extract_scores "$RESULT_DIR/oneguest.txt")"
+    [ -n "$baseline" ] || die 'failed to extract baseline CoreMark score'
+
+    log_info "Baseline (1 guest): $baseline"
+
+    local i=1
+    while [ "$i" -le "$MAX_GUESTS" ]; do
+        local file="$RESULT_DIR/guest${i}.txt"
+        check_result_file "$file"
+
+        local score="$(extract_scores "$file")"
+        [ -n "$score" ] || die "failed to extract score from $file"
+
+        local ratio="$(pct "$score" "$baseline")"
+        log_info "Guest$i  score: $score  (${ratio}% of baseline)"
+
+        i=$((i + 1))
+    done
+
+    log_pass 'VCPU overbooking test complete'
 }
 
-oneguest_scores=$(extract_coremark result/oneguest.txt)
-if [ -z "$oneguest_scores" ]; then
-    echo "Error: Failed to extract scores from oneguest.txt"
-    exit 2
-fi
+run_baseline() {
+    log_info 'Running single-guest baseline...'
+    lkvm_run_bg oneguest oneguest sandbox.sh "$RESULT_DIR/oneguest.txt"         -p "workdir=$SCRIPT_DIR"
+    lkvm_await
+    check_result_file "$RESULT_DIR/oneguest.txt"
+}
 
-oneguest=$(echo "$oneguest_scores" | awk '{sum=0; for(i=1;i<=NF;i++) sum+=$i; print sum/NF}')
-if [ -z "$oneguest" ]; then
-    echo "Error: Failed to calculate average for oneguest"
-    exit 3
-fi
-echo "Oneguest average score: $oneguest"
+run_parallel() {
+    log_info "Starting $MAX_GUESTS concurrent guests..."
+    local i=1
+    while [ "$i" -le "$MAX_GUESTS" ]; do
+        lkvm_run_bg "test$i" "test$i" sandbox.sh             "$RESULT_DIR/guest${i}.txt" -p "workdir=$SCRIPT_DIR"
+        i=$((i + 1))
+    done
+    lkvm_await
+}
 
-i=1
-while [ "$i" -le 16 ]; do
-    test_scores=$(extract_coremark "result/guest$i.txt")
-    if [ -z "$test_scores" ]; then
-        echo "Error: Failed to extract scores from guest$i.txt"
-        exit 4
-    fi
+extract_scores() {
+    local file="$1"
+    sed -n 's/.*CoreMark .*: \([0-9.]*\) \/.*$/\1/p' "$file" | avg
+}
 
-    result=$(echo "$test_scores" | awk '{sum=0; for(i=1;i<=NF;i++) sum+=$i; print sum/NF}')
-    if [ -z "$result" ]; then
-        echo "Error: Failed to calculate average for guest$i"
-        exit 5
-    fi
-
-    percentage=$(awk -v test="$result" -v guest="$oneguest" 'BEGIN {printf "%.2f", (test / guest) * 100}')
-
-    echo "Guest$i average score: $result"
-    echo "Guest$i percentage of Oneguest: $percentage%"
-
-    i=$((i + 1))
-done
+main "$@"

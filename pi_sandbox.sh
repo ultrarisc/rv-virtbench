@@ -1,26 +1,42 @@
 #!/bin/sh
+#
+# pi_sandbox.sh -- guest-side PI calculation for pause/resume test.
+#
+# Calculates PI (3000 digits) twice, recording MD5 checksums.
+# The caller (pause_resume.sh) compares the two results to verify
+# that pause+resume did not corrupt guest compute state.
 
-type bc
-if [ $? -ne 0 ];then
-    echo bc is not find
-    exit 1
-fi
+set -eu
 
-type md5sum
-if [ $? -ne 0 ];then
-    echo md5sum is not find
-    exit 1
-fi
+require_cmds() {
+    for cmd in "$@"; do
+        command -v "$cmd" >/dev/null 2>&1 || {
+            echo "ERROR: required command not found: $cmd" >&2
+            exit 1
+        }
+    done
+}
+
+require_cmds bc md5sum
+
+SCALE=3000
 
 
-echo Calculate PI for the first time
-echo "scale=3000; 4*a(1)" | bc -l -q > test1
+calc_pi() {
+    echo "scale=${SCALE}; 4*a(1)" | bc -l -q
+}
 
-echo Calculate PI for the second time
-echo "scale=3000; 4*a(1)" | bc -l -q > test2
+log_pi_result() {
+    local label="$1" data="$2"
+    local checksum
+    checksum="$(echo "$data" | md5sum | cut -d' ' -f1)"
+    echo "flagpi ${checksum} ${label}"
+}
 
-result1=$(md5sum test1)
-echo flagpi$result1
+echo 'Calculating PI (first pass)...'
+result1="$(calc_pi)"
+log_pi_result 'test1' "$result1"
 
-result2=$(md5sum test2)
-echo flagpi$result2
+echo 'Calculating PI (second pass)...'
+result2="$(calc_pi)"
+log_pi_result 'test2' "$result2"
