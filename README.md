@@ -29,7 +29,7 @@ The benchmark is written in shell, with most utility (like kvmtool) statically l
     rootfs.img: a slim rootfs for qemu guests
 ```
 # Get started
-* host preparation: modprobe kvm and install qemu-system-riscv64, libmpich and libopenblas. For instance, in an apt environment:
+* host preparation: modprobe kvm and install qemu-system-riscv64. For instance, in an apt environment:
 ```bash
 sudo modprobe kvm
 sudo apt install qemu-system libmpich-dev libopenblas-dev

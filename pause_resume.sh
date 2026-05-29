@@ -1,9 +1,4 @@
-#!/bin/bash
-#该脚本用来验证kvm中pause-resume的正确性，通过比较guest中正常计算圆周率的值和pause-resume计算圆周的值是否相同来验证pause-resume的正确性。
-#依赖执行环境：nohup、sed、bc
-#依赖文件: ./lkvm-static 、./pi_sandbox.sh 、./Image
-#输出结果：pause-resume的正确性
-
+#!/bin/sh
 
 type nohup
 if [ $? -ne 0 ];then
@@ -45,21 +40,21 @@ echo Resume guest
 
 wait
 
-result=`sed '/flagpi/!d;s/flagpi//;s/ test.*//1g' result/pause_resume.txt`
+result=$(sed '/flagpi/!d;s/flagpi//;s/ test.*//1g' result/pause_resume.txt)
 
-result1=`echo $result | cut -d " " -f 1`
-result2=`echo $result | cut -d " " -f 2`
+result1=$(echo $result | cut -d " " -f 1)
+result2=$(echo $result | cut -d " " -f 2)
 
-if [[ ! $result1 ]] || [[ ! $result2 ]]; then
+if [ -z "$result1" ] || [ -z "$result2" ]; then
   echo The running result of the test program is wrong, and no valid score is obtained!
 fi
 
 
-echo $result1
-echo $result2
+echo "$result1"
+echo "$result2"
 
-if [ $result1 != $result2 ];then
-        echo -e Guest pause-resume "\033[31m error \033[0m"
+if [ "$result1" != "$result2" ];then
+        printf 'Guest pause-resume \033[31m error \033[0m\n'
 else
 	echo Guest pause-resume is normal
 fi

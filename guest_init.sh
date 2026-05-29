@@ -1,19 +1,9 @@
-#!/bin/bash
+#!/bin/sh
 
-# 新建result目录，用于存放guest的输出
-mkdir result
-# 定义所有虚拟机名称数组
-guests=(
-    oneguest
-    pause_resume
-    test{1..16}
-)
+mkdir -p result
 
-# 循环处理每个虚拟机
-for guest in "${guests[@]}"; do
-    # 打印要执行的命令
+rm -r ~/.lkvm/*
+for guest in oneguest pause_resume test1 test2 test3 test4 test5 test6 test7 test8 test9 test10 test11 test12 test13 test14 test15 test16; do
     echo "./lkvm-static setup $guest"
-    
-    # 实际执行命令
     ./lkvm-static setup "$guest"
 done
