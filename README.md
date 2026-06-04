@@ -2,7 +2,7 @@
 
 ## 目录结构
 
-`rv-virtbench/` 是**完全自包含**的独立目录，所有脚本和运行依赖都在其中。
+`rv-virtbench/` 使用 shell 编写，所有工具采用静态链接，以尽量减少环境依赖。
 
 ```
 rv-virtbench/
@@ -129,9 +129,9 @@ cd rv-virtbench
 [14:02:00] [INFO] Overhead test (CoreMark, guest vs host)
 [14:02:00] [INFO] Running CoreMark on single guest...
 [14:02:45] [INFO] Running CoreMark on host...
-[14:02:50] [INFO] Guest avg : 45678.123000
-[14:02:50] [INFO] Host  avg : 47890.456000
-[14:02:50] [INFO] Ratio     : 95.38%
+[14:02:50] [INFO] Guest avg : 11242.062482
+[14:02:50] [INFO] Host  avg : 11246.276031
+[14:02:50] [INFO] Ratio     : 99.96%
 [14:02:50] [PASS] Overhead within threshold (0.90 - 1.00)
 ```
 
@@ -173,8 +173,8 @@ cd rv-virtbench
 [14:03:00] [INFO] Starting guest pause_resume...
 [14:03:05] [INFO] Pausing guest...
 [14:03:10] [INFO] Resuming guest...
-[14:03:20] [INFO] Checksum 1: d41d8cd98f00b204e9800998ecf8427e
-[14:03:20] [INFO] Checksum 2: d41d8cd98f00b204e9800998ecf8427e
+[14:03:20] [INFO] Checksum 1: ee745a612a610026cf71ec16345d0a3d
+[14:03:20] [INFO] Checksum 2: ee745a612a610026cf71ec16345d0a3d
 [14:03:20] [PASS] Pause/resume test passed (checksums match)
 ```
 
@@ -217,8 +217,7 @@ cd rv-virtbench
 **结果文件**: `result/qemu.txt`
 
 **可能失败原因**:
-- rootfs.img 缺失
-- CPU 不支持 `-cpu host`：尝试 `-cpu rv64`
+- qemu-system-riscv64 未安装 
 - KVM 不可用
 
 ---
@@ -247,11 +246,11 @@ cd rv-virtbench
 [14:05:00] [INFO] VCPU overbooking test (CoreMark, up to 16 guests)
 [14:05:00] [INFO] Running single-guest baseline...
 [14:05:30] [INFO] Starting 16 concurrent guests...
-[14:06:30] [INFO] Baseline (1 guest): 45678.123000
-[14:06:30] [INFO] Guest1  score: 43987.456000  (96.30% of baseline)
-[14:06:30] [INFO] Guest2  score: 44102.789000  (96.55% of baseline)
+[14:06:30] [INFO] Baseline (1 guest): 11253.259492
+[14:06:30] [INFO] Guest1  score: 5597.713680   (49.74% of baseline)
+[14:06:30] [INFO] Guest2  score: 5674.028670   (50.42% of baseline)
 ...
-[14:06:30] [INFO] Guest16 score: 43850.111000  (96.00% of baseline)
+[14:06:30] [INFO] Guest16 score: 5584.295513   (49.62% of baseline)
 [14:06:30] [PASS] VCPU overbooking test complete
 ```
 
@@ -409,10 +408,7 @@ rm -rf ~/.lkvm/*
 
 ### 3. 内存不足 (OOM)
 ```sh
-# 减少并发数
-MAX_GUESTS=4 STRESS_MEMORY=200 ./test_stress.sh
-
-# 或减少超售测试客户机数
+# 减少超售测试客户机数
 MAX_GUESTS=4 ./vcpu_overbooking.sh
 ```
 
@@ -462,4 +458,180 @@ run_all.sh
   sandbox.sh           <-- overhead.sh, vcpu_overbooking.sh
   pi_sandbox.sh        <-- pause_resume.sh
   sandbox_stress.sh    <-- test_stress.sh
+```
+
+---
+
+## UltraRISC-DP1000上运行结果
+
+```
+ultrarisc@ur-dp1000:~/rv-virtbench% ./run_all.sh                                                                                                    10:34:25
+[10:34:30] [INFO] Result directory: /home/ultrarisc/rv-virtbench/result
+----------------------------------------------------------------------
+[10:34:30] [INFO] rv-virtbench suite started
+----------------------------------------------------------------------
+[10:34:30] [INFO] Running: guest_init (guest_init.sh)
+[10:34:30] [INFO] Result directory: /home/ultrarisc/rv-virtbench/result
+[10:34:30] [INFO] Cleaning lkvm state
+[10:34:30] [INFO] Setting up guest images (MAX_GUESTS=16)
+[10:34:30] [INFO]   lkvm setup oneguest
+  Info: A new rootfs 'oneguest' has been created in '/home/ultrarisc/.lkvm/oneguest'.
+  Info: You can now start it by running the following command:
+  Info: lkvm run -d oneguest
+[10:34:30] [INFO]   lkvm setup pause_resume
+  Info: A new rootfs 'pause_resume' has been created in '/home/ultrarisc/.lkvm/pause_resume'.
+  Info: You can now start it by running the following command:
+  Info: lkvm run -d pause_resume
+[10:34:30] [INFO]   lkvm setup test1
+  Info: A new rootfs 'test1' has been created in '/home/ultrarisc/.lkvm/test1'.
+  Info: You can now start it by running the following command:
+  Info: lkvm run -d test1
+[10:34:30] [INFO]   lkvm setup test2
+  Info: A new rootfs 'test2' has been created in '/home/ultrarisc/.lkvm/test2'.
+  Info: You can now start it by running the following command:
+  Info: lkvm run -d test2
+[10:34:30] [INFO]   lkvm setup test3
+  Info: A new rootfs 'test3' has been created in '/home/ultrarisc/.lkvm/test3'.
+  Info: You can now start it by running the following command:
+  Info: lkvm run -d test3
+[10:34:30] [INFO]   lkvm setup test4
+  Info: A new rootfs 'test4' has been created in '/home/ultrarisc/.lkvm/test4'.
+  Info: You can now start it by running the following command:
+  Info: lkvm run -d test4
+[10:34:30] [INFO]   lkvm setup test5
+  Info: A new rootfs 'test5' has been created in '/home/ultrarisc/.lkvm/test5'.
+  Info: You can now start it by running the following command:
+  Info: lkvm run -d test5
+[10:34:30] [INFO]   lkvm setup test6
+  Info: A new rootfs 'test6' has been created in '/home/ultrarisc/.lkvm/test6'.
+  Info: You can now start it by running the following command:
+  Info: lkvm run -d test6
+[10:34:30] [INFO]   lkvm setup test7
+  Info: A new rootfs 'test7' has been created in '/home/ultrarisc/.lkvm/test7'.
+  Info: You can now start it by running the following command:
+  Info: lkvm run -d test7
+[10:34:30] [INFO]   lkvm setup test8
+  Info: A new rootfs 'test8' has been created in '/home/ultrarisc/.lkvm/test8'.
+  Info: You can now start it by running the following command:
+  Info: lkvm run -d test8
+[10:34:30] [INFO]   lkvm setup test9
+  Info: A new rootfs 'test9' has been created in '/home/ultrarisc/.lkvm/test9'.
+  Info: You can now start it by running the following command:
+  Info: lkvm run -d test9
+[10:34:30] [INFO]   lkvm setup test10
+  Info: A new rootfs 'test10' has been created in '/home/ultrarisc/.lkvm/test10'.
+  Info: You can now start it by running the following command:
+  Info: lkvm run -d test10
+[10:34:30] [INFO]   lkvm setup test11
+  Info: A new rootfs 'test11' has been created in '/home/ultrarisc/.lkvm/test11'.
+  Info: You can now start it by running the following command:
+  Info: lkvm run -d test11
+[10:34:30] [INFO]   lkvm setup test12
+  Info: A new rootfs 'test12' has been created in '/home/ultrarisc/.lkvm/test12'.
+  Info: You can now start it by running the following command:
+  Info: lkvm run -d test12
+[10:34:30] [INFO]   lkvm setup test13
+  Info: A new rootfs 'test13' has been created in '/home/ultrarisc/.lkvm/test13'.
+  Info: You can now start it by running the following command:
+  Info: lkvm run -d test13
+[10:34:30] [INFO]   lkvm setup test14
+  Info: A new rootfs 'test14' has been created in '/home/ultrarisc/.lkvm/test14'.
+  Info: You can now start it by running the following command:
+  Info: lkvm run -d test14
+[10:34:30] [INFO]   lkvm setup test15
+  Info: A new rootfs 'test15' has been created in '/home/ultrarisc/.lkvm/test15'.
+  Info: You can now start it by running the following command:
+  Info: lkvm run -d test15
+[10:34:30] [INFO]   lkvm setup test16
+  Info: A new rootfs 'test16' has been created in '/home/ultrarisc/.lkvm/test16'.
+  Info: You can now start it by running the following command:
+  Info: lkvm run -d test16
+[10:34:30] [INFO] Guest initialisation complete
+[10:34:30] [PASS] guest_init finished successfully
+----------------------------------------------------------------------
+[10:34:30] [INFO] Running: overhead (overhead.sh)
+[10:34:30] [INFO] Result directory: /home/ultrarisc/rv-virtbench/result
+----------------------------------------------------------------------
+[10:34:30] [INFO] Overhead test (CoreMark, guest vs host)
+[10:34:30] [INFO] Running CoreMark on single guest...
+[10:36:01] [INFO] Running CoreMark on host...
+[10:37:24] [INFO] Guest avg : 11242.062482
+[10:37:24] [INFO] Host  avg : 11246.276031
+[10:37:24] [INFO] Ratio     : 99.96%
+[10:37:24] [PASS] Overhead within threshold (0.90 - 1.00)
+[10:37:24] [PASS] overhead finished successfully
+----------------------------------------------------------------------
+[10:37:24] [INFO] Running: pause_resume (pause_resume.sh)
+[10:37:24] [INFO] Result directory: /home/ultrarisc/rv-virtbench/result
+----------------------------------------------------------------------
+[10:37:24] [INFO] Pause / Resume test
+[10:37:24] [INFO] Starting guest pause_resume...
+[10:37:29] [INFO] Pausing guest...
+Guest pause_resume paused
+[10:37:34] [INFO] Resuming guest...
+Guest pause_resume resumed
+[10:37:52] [INFO] Checksum 1: ee745a612a610026cf71ec16345d0a3d
+[10:37:52] [INFO] Checksum 2: ee745a612a610026cf71ec16345d0a3d
+[10:37:53] [PASS] Pause/resume test passed (checksums match)
+[10:37:53] [PASS] pause_resume finished successfully
+----------------------------------------------------------------------
+[10:37:53] [INFO] Running: qemu (qemu.sh)
+[10:37:53] [INFO] Result directory: /home/ultrarisc/rv-virtbench/result
+----------------------------------------------------------------------
+[10:37:53] [INFO] QEMU+KVM boot test
+[10:37:53] [INFO] Booting guest via QEMU...
+[10:38:28] [PASS] QEMU+KVM boot test passed
+[10:38:28] [PASS] qemu finished successfully
+----------------------------------------------------------------------
+[10:38:28] [INFO] Running: vcpu_overbooking (vcpu_overbooking.sh)
+[10:38:28] [INFO] Result directory: /home/ultrarisc/rv-virtbench/result
+----------------------------------------------------------------------
+[10:38:28] [INFO] VCPU overbooking test (CoreMark, up to 16 guests)
+[10:38:28] [INFO] Running single-guest baseline...
+[10:39:59] [INFO] Starting 16 concurrent guests...
+[10:41:15] [INFO] Baseline (1 guest): 11253.259492
+[10:41:15] [INFO] Guest1  score: 5597.713680  (49.74% of baseline)
+[10:41:15] [INFO] Guest2  score: 5674.028670  (50.42% of baseline)
+[10:41:15] [INFO] Guest3  score: 5749.832448  (51.09% of baseline)
+[10:41:15] [INFO] Guest4  score: 5688.965443  (50.55% of baseline)
+[10:41:15] [INFO] Guest5  score: 5584.295513  (49.62% of baseline)
+[10:41:15] [INFO] Guest6  score: 5704.103642  (50.69% of baseline)
+[10:41:15] [INFO] Guest7  score: 5742.542923  (51.03% of baseline)
+[10:41:15] [INFO] Guest8  score: 5767.445451  (51.25% of baseline)
+[10:41:15] [INFO] Guest9  score: 5752.015241  (51.11% of baseline)
+[10:41:15] [INFO] Guest10  score: 5819.009787  (51.71% of baseline)
+[10:41:15] [INFO] Guest11  score: 5664.088208  (50.33% of baseline)
+[10:41:15] [INFO] Guest12  score: 5522.655320  (49.08% of baseline)
+[10:41:15] [INFO] Guest13  score: 5733.888159  (50.95% of baseline)
+[10:41:15] [INFO] Guest14  score: 5646.443978  (50.18% of baseline)
+[10:41:15] [INFO] Guest15  score: 5629.790253  (50.03% of baseline)
+[10:41:15] [INFO] Guest16  score: 5708.574479  (50.73% of baseline)
+[10:41:15] [PASS] VCPU overbooking test complete
+[10:41:15] [PASS] vcpu_overbooking finished successfully
+----------------------------------------------------------------------
+[10:41:15] [INFO] Running: test_stress (test_stress.sh)
+[10:41:15] [INFO] Result directory: /home/ultrarisc/rv-virtbench/result
+----------------------------------------------------------------------
+[10:41:15] [INFO] Concurrent guest stress test (HPL + 7-Zip, 16 guests)
+[10:41:15] [INFO] Starting 16 concurrent stress guests...
+[11:04:02] [PASS] Guest1 stress test passed
+[11:04:02] [PASS] Guest2 stress test passed
+[11:04:02] [PASS] Guest3 stress test passed
+[11:04:02] [PASS] Guest4 stress test passed
+[11:04:02] [PASS] Guest5 stress test passed
+[11:04:02] [PASS] Guest6 stress test passed
+[11:04:02] [PASS] Guest7 stress test passed
+[11:04:02] [PASS] Guest8 stress test passed
+[11:04:02] [PASS] Guest9 stress test passed
+[11:04:02] [PASS] Guest10 stress test passed
+[11:04:02] [PASS] Guest11 stress test passed
+[11:04:02] [PASS] Guest12 stress test passed
+[11:04:02] [PASS] Guest13 stress test passed
+[11:04:02] [PASS] Guest14 stress test passed
+[11:04:02] [PASS] Guest15 stress test passed
+[11:04:02] [PASS] Guest16 stress test passed
+[11:04:02] [PASS] All guests passed the stress test
+[11:04:02] [PASS] test_stress finished successfully
+----------------------------------------------------------------------
+[11:04:02] [INFO] rv-virtbench suite finished
 ```
