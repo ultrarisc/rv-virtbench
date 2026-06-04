@@ -257,8 +257,6 @@ cd rv-virtbench
 
 **结果文件**: `result/oneguest.txt`, `result/guest1.txt` .. `result/guest16.txt`
 
-**调优参数** (在 `config.sh` 中): `MAX_GUESTS=16`
-
 **注意事项**:
 - 8 核物理机跑 16 个客户机 = 2 倍超售，单客户机性能预期为基础值的 45--55%
 - 性能下降是物理核共享的预期行为，不视为测试失败
@@ -316,11 +314,11 @@ cd rv-virtbench
 
 **可能失败原因**:
 - 宿主机内存不足 (16 x 300 MB = 4.8 GB + 宿主机开销)
-  → 减少 `STRESS_MEMORY` 或 `MAX_GUESTS`
+  → 减少 `MAX_GUESTS`
 - HPL 矩阵过大导致超时
   → 减小 `linpack/HPL.dat` 中的 `N` 值
 - 某客户机被 OOM Killer 杀掉
-  → 增大 `STRESS_MEMORY` 或减少 `MAX_GUESTS`
+  → 增大 `STRESS_MEMORY` 或减少 `MAX_GUESTS`，注意每个客户机内存最少为 300 MB 方可正常运行
 
 ---
 
@@ -340,8 +338,8 @@ cd rv-virtbench
 
 **运行时覆盖示例**:
 ```sh
-# 只用 4 个客户机、每客户机 200MB 内存跑压力测试
-MAX_GUESTS=4 STRESS_MEMORY=200 ./test_stress.sh
+# 只用 4 个客户机、每客户机 400MB 内存跑压力测试
+MAX_GUESTS=4 STRESS_MEMORY=400 ./test_stress.sh
 
 # 低配置机器: 减少客户机数但保持每客户机内存
 MAX_GUESTS=4 STRESS_MEMORY=512 ./test_stress.sh
