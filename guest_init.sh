@@ -32,6 +32,8 @@ main() {
         log_info "  lkvm setup $guest"
         "$LKVM" setup "$guest"
     done
+    log_info 'Syncing data to disk...'
+    sync
     log_info 'Guest initialisation complete'
 }
 
